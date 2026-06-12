@@ -1,0 +1,97 @@
+apiVersion: tdf.7sg.ai/v1
+kind: TargetDefinition
+metadata:
+  name: ai-agents-azure-east-v2
+  version: "1.0.0"
+  displayName: Azure East - AI Agents (Foundry) Container Apps Target
+  description: >-
+    Azure target in eastus2 for the get-started-with-ai-agents workload: a
+    Foundry agent chat app on Azure Container Apps with Azure AI Project /
+    OpenAI (gpt-5-mini), optional Azure AI Search, Blob Storage, Key Vault, and
+    Application Insights.
+  tags:
+    provider: azure
+    geo: us
+    tier: native
+    platform: container-apps
+target:
+  provider: azure
+  regions:
+    - eastus2
+  geography:
+    continent: na
+    country: us
+    zoneGroup: us-central
+  networking:
+    defaultNetworkPolicy: private
+  services:
+    - name: container-apps
+      type: container-platform
+      providerService: Azure Container Apps
+      capabilities:
+        supportsManagedIdentity: true
+        supportsCustomDomains: true
+        supportsScaleToZero: true
+        supportsDapr: true
+      defaults:
+        resourceGroup: rg-ai-agents
+        location: eastus2
+        environment: ai-agents-aca-env
+        logAnalyticsWorkspace: ai-agents-logs
+
+    - name: acr
+      type: container-registry
+      providerService: Azure Container Registry
+      endpoints:
+        registry: uvaiagentsacr.azurecr.io
+      defaults:
+        registryName: uvaiagentsacr
+        resourceGroup: rg-ai-agents
+
+    - name: ai-foundry
+      type: ml-platform
+      providerService: Microsoft Foundry (Azure AI Project + Azure OpenAI)
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: ai-search
+      type: vector-store
+      providerService: Azure AI Search
+      capabilities:
+        supportsSemanticSearch: true
+        supportsVectorSearch: true
+        supportsPrivateEndpoints: true
+
+    - name: blob-storage
+      type: object-store
+      providerService: Azure Blob Storage
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: keyvault
+      type: secrets
+      providerService: Azure Key Vault
+      endpoints:
+        vault: https://wdf-secret-manager.vault.azure.net/
+      capabilities:
+        supportsPrivateEndpoints: true
+
+    - name: managed-identity
+      type: identity
+      providerService: Managed Identity
+
+    - name: observability
+      type: observability
+      providerService: Azure Monitor / Application Insights
+
+  infrastructure:
+    containerAppsEnvironment:
+      name: ai-agents-aca-env
+      resourceGroup: rg-ai-agents
+      location: eastus2
+    containerRegistry:
+      name: uvaiagentsacr
+      service: acr
+    secretStores:
+      - name: wdf-secret-manager
+        service: keyvault
