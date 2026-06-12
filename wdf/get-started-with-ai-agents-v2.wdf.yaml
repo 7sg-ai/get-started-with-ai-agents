@@ -1,0 +1,120 @@
+apiVersion: wdf.7sg.ai/v2
+kind: WorkloadDefinition
+metadata:
+  name: get-started-with-ai-agents-v2
+  version: "1.0.0"
+  description: >-
+    Web-based chat application with an AI agent on Azure Container Apps, built on
+    Microsoft Foundry Agent Service. Uses Azure AI Search / file search for
+    knowledge retrieval with citations and Application Insights for tracing.
+    Default model gpt-5-mini.
+  tags:
+    env: prod
+security:
+  policies:
+    secretsInEnvAllowed: true
+secrets:
+  provider: azureKeyVault
+  secretRefs:
+  - name: aiagents-project-endpoint
+    injectAs: env
+    envVar: AZURE_EXISTING_AIPROJECT_ENDPOINT
+    externalRef:
+      provider: azure-keyvault
+      key: aiagents-project-endpoint
+      vaultUrl: https://wdf-secret-manager.vault.azure.net/
+  - name: azure-ai-search-endpoint
+    injectAs: env
+    envVar: AZURE_AI_SEARCH_ENDPOINT
+    externalRef:
+      provider: azure-keyvault
+      key: azure-ai-search-endpoint
+      vaultUrl: https://wdf-secret-manager.vault.azure.net/
+  - name: azure-ai-search-index
+    injectAs: env
+    envVar: AZURE_AI_SEARCH_INDEX_NAME
+    externalRef:
+      provider: azure-keyvault
+      key: azure-ai-search-index
+      vaultUrl: https://wdf-secret-manager.vault.azure.net/
+  - name: application-insights-connection-string
+    injectAs: env
+    envVar: APPLICATIONINSIGHTS_CONNECTION_STRING
+    externalRef:
+      provider: azure-keyvault
+      key: application-insights-connection-string
+      vaultUrl: https://wdf-secret-manager.vault.azure.net/
+source:
+  repo: https://github.com/7sg-ai/get-started-with-ai-agents
+  branch: 7sg/sherpa
+  path: .
+dataSources:
+  inputs: []
+  outputs: []
+scenarios:
+  native:
+    description: >-
+      Azure Container Apps deployment of the Foundry agent chat app: serves the
+      web UI and backend, calls the Foundry Agent Service (gpt-5-mini) with file
+      search / Azure AI Search for grounded, cited responses.
+    topology:
+      components:
+      - name: ai-agents-app
+        role: api
+        runtime:
+          platform: container-apps
+          regions:
+          - eastus2
+          image:
+            registry: uvaiagentsacr.azurecr.io
+            repository: get-started-with-ai-agents
+            tag: latest
+          env:
+          - name: API_HOST
+            value: 0.0.0.0
+          - name: PORT
+            value: '8000'
+          - name: LOG_LEVEL
+            value: INFO
+          - name: PYTHONUNBUFFERED
+            value: '1'
+          - name: RUNNING_IN_PRODUCTION
+            value: 'true'
+          - name: AZURE_AI_AGENT_DEPLOYMENT_NAME
+            value: gpt-5-mini
+          - name: AZURE_AI_AGENT_NAME
+            value: agent-template
+          envFromSecretRefs:
+          - aiagents-project-endpoint
+          - azure-ai-search-endpoint
+          - azure-ai-search-index
+          - application-insights-connection-string
+          resources:
+            cpu: '0.5'
+            memory: 1Gi
+          autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            policy:
+              metric: cpu
+              target: 70
+        endpoints:
+        - name: http
+          port: 8000
+          exposure: public
+          protocol: http
+          path: /
+    deployments:
+    - name: azure-container-apps-ai-agents
+      target:
+        provider: azure
+        region: eastus2
+        tdfRef: ai-agents-azure-east-v2
+        cluster: ai-agents-aca-env
+        namespace: ai-agents
+      identityRef: azure-managed-identity://ai-agents
+      secretStores:
+        primary: wdf-secret-manager
+      components:
+      - ai-agents-app
+  alternates: []
